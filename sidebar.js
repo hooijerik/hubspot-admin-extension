@@ -78,6 +78,29 @@ class HubSpotAdminAssistant {
                 this.sendAutomationMessage();
             }
         });
+
+        // Insights functionality
+        document.getElementById('refreshInsights').addEventListener('click', () => {
+            this.loadInsights();
+        });
+        document.getElementById('exportInsights').addEventListener('click', () => {
+            this.exportInsightsCSV();
+        });
+        document.getElementById('viewWorkflows').addEventListener('click', () => {
+            this.showInsightsSection('workflows');
+        });
+        document.getElementById('viewProperties').addEventListener('click', () => {
+            this.showInsightsSection('properties');
+        });
+        document.getElementById('viewUsers').addEventListener('click', () => {
+            this.showInsightsSection('users');
+        });
+        document.getElementById('severityFilter').addEventListener('change', () => {
+            this.filterInsights();
+        });
+        document.getElementById('objectFilter').addEventListener('change', () => {
+            this.filterInsights();
+        });
     }
 
     switchTab(tabName) {
@@ -630,6 +653,230 @@ class HubSpotAdminAssistant {
                 }
             });
         });
+    }
+
+    // Insights functionality
+    async loadInsights() {
+        const loadingDiv = document.getElementById('insightsLoading');
+        const tablesDiv = document.getElementById('insightsTables');
+        
+        loadingDiv.style.display = 'block';
+        tablesDiv.style.display = 'none';
+        
+        try {
+            const response = await fetch('http://localhost:8000/insights', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_id: 'insights-session',
+                    hubspot_token: this.apiKey, // Use the API key from settings
+                    config: { usage_window_days: 90, inactive_user_days: 90 }
+                })
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            const insights = await response.json();
+            this.displayInsights(insights);
+            
+        } catch (error) {
+            console.error('Error loading insights:', error);
+            this.showNotification('Failed to load insights: ' + error.message, 'error');
+        } finally {
+            loadingDiv.style.display = 'none';
+        }
+    }
+
+    displayInsights(insights) {
+        // Update summary cards
+        document.getElementById('workflowsCount').textContent = insights.summary.workflows_high || 0;
+        document.getElementById('propertiesCount').textContent = insights.summary.properties_zero_usage || 0;
+        document.getElementById('usersCount').textContent = insights.summary.inactive_users || 0;
+        
+        // Populate tables
+        this.populateWorkflowsTable(insights.workflows || []);
+        this.populatePropertiesTable(insights.properties_zero_usage || []);
+        this.populateUsersTable(insights.inactive_users || []);
+        
+        // Show tables
+        document.getElementById('insightsTables').style.display = 'block';
+        
+        // Store insights for filtering
+        this.currentInsights = insights;
+    }
+
+    populateWorkflowsTable(workflows) {
+        const tbody = document.querySelector('#workflowsTable tbody');
+        tbody.innerHTML = '';
+        
+        workflows.forEach(workflow => {
+            const row = document.createElement('tr');
+            row.className = `risk-${workflow.risk.toLowerCase()}`;
+            
+            const missingList = workflow.missing ? workflow.missing.map(item => `<li>${item}</li>`).join('') : '';
+            const recommendationsList = workflow.recommendations ? workflow.recommendations.map(item => `<li>${item}</li>`).join('') : '';
+            
+            row.innerHTML = `
+                <td><strong>${workflow.name}</strong></td>
+                <td>${workflow.folder || '-'}</td>
+                <td><span class="status-badge ${workflow.status.toLowerCase()}">${workflow.status}</span></td>
+                <td>${workflow.last_edited || '-'}</td>
+                <td><span class="risk-badge ${workflow.risk.toLowerCase()}">${workflow.risk}</span></td>
+                <td>
+                    <details>
+                        <summary>${workflow.missing ? workflow.missing.length : 0} issues</summary>
+                        <ul>${missingList}</ul>
+                        <strong>Recommendations:</strong>
+                        <ul>${recommendationsList}</ul>
+                    </details>
+                </td>
+                <td>
+                    <button class="btn btn-sm" onclick="window.open('${workflow.links?.open || '#'}', '_blank')">Open</button>
+                    ${workflow.links?.fixes ? workflow.links.fixes.map(fix => 
+                        `<button class="btn btn-sm" onclick="window.open('${fix.href}', '_blank')">${fix.label}</button>`
+                    ).join('') : ''}
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    populatePropertiesTable(properties) {
+        const tbody = document.querySelector('#propertiesTable tbody');
+        tbody.innerHTML = '';
+        
+        properties.forEach(prop => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${prop.object}</td>
+                <td><strong>${prop.name}</strong></td>
+                <td>${prop.group || '-'}</td>
+                <td>${prop.type}</td>
+                <td>${prop.zero_usage_since || '-'}</td>
+                <td>${prop.why_it_matters}</td>
+                <td>
+                    <button class="btn btn-sm" onclick="window.open('${prop.links?.open || '#'}', '_blank')">Open</button>
+                    <button class="btn btn-sm" onclick="this.handlePropertyAction('${prop.suggested_action}', '${prop.name}')">${prop.suggested_action}</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    populateUsersTable(users) {
+        const tbody = document.querySelector('#usersTable tbody');
+        tbody.innerHTML = '';
+        
+        users.forEach(user => {
+            const row = document.createElement('tr');
+            const openRecords = user.open_records ? 
+                `Deals: ${user.open_records.deals}, Tickets: ${user.open_records.tickets}` : 'None';
+            
+            row.innerHTML = `
+                <td><strong>${user.first_name} ${user.last_name}</strong></td>
+                <td>${user.email}</td>
+                <td>${user.role || '-'}</td>
+                <td>${user.last_login}</td>
+                <td>${openRecords}</td>
+                <td>${user.suggested_action}</td>
+                <td>
+                    <button class="btn btn-sm" onclick="window.open('${user.links?.user_admin || '#'}', '_blank')">Admin</button>
+                    <button class="btn btn-sm" onclick="this.handleUserAction('${user.suggested_action}', '${user.email}')">${user.suggested_action}</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    showInsightsSection(section) {
+        // Hide all sections
+        document.querySelectorAll('.insight-section').forEach(s => s.style.display = 'none');
+        
+        // Show selected section
+        document.getElementById(`${section}Section`).style.display = 'block';
+        
+        // Update active state
+        document.querySelectorAll('.insight-card button').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`view${section.charAt(0).toUpperCase() + section.slice(1)}`).classList.add('active');
+    }
+
+    filterInsights() {
+        if (!this.currentInsights) return;
+        
+        const severityFilter = document.getElementById('severityFilter').value;
+        const objectFilter = document.getElementById('objectFilter').value;
+        
+        // Apply filters to tables
+        this.applyTableFilter('#workflowsTable', severityFilter, 'risk');
+        this.applyTableFilter('#propertiesTable', objectFilter, 'object');
+        this.applyTableFilter('#usersTable', objectFilter, 'user');
+    }
+
+    applyTableFilter(tableSelector, filterValue, filterType) {
+        const rows = document.querySelectorAll(`${tableSelector} tbody tr`);
+        
+        rows.forEach(row => {
+            let show = true;
+            
+            if (filterValue !== 'all') {
+                if (filterType === 'risk') {
+                    const risk = row.querySelector('.risk-badge')?.textContent.toLowerCase();
+                    show = risk === filterValue;
+                } else if (filterType === 'object') {
+                    const object = row.querySelector('td:first-child')?.textContent.toLowerCase();
+                    show = object === filterValue;
+                }
+            }
+            
+            row.style.display = show ? '' : 'none';
+        });
+    }
+
+    exportInsightsCSV() {
+        if (!this.currentInsights) {
+            this.showNotification('No insights data to export', 'error');
+            return;
+        }
+        
+        let csv = 'Type,Name,Status,Risk,Issues,Recommendations\n';
+        
+        // Add workflows
+        (this.currentInsights.workflows || []).forEach(wf => {
+            csv += `Workflow,"${wf.name}",${wf.status},${wf.risk},"${wf.missing?.join('; ') || ''}","${wf.recommendations?.join('; ') || ''}"\n`;
+        });
+        
+        // Add properties
+        (this.currentInsights.properties_zero_usage || []).forEach(prop => {
+            csv += `Property,"${prop.name}",${prop.object},${prop.suggested_action},"${prop.why_it_matters}",""\n`;
+        });
+        
+        // Add users
+        (this.currentInsights.inactive_users || []).forEach(user => {
+            csv += `User,"${user.first_name} ${user.last_name}",${user.role},${user.suggested_action},"Last login: ${user.last_login}",""\n`;
+        });
+        
+        // Download CSV
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `crm-insights-${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+        
+        this.showNotification('Insights exported to CSV', 'success');
+    }
+
+    handlePropertyAction(action, propertyName) {
+        this.showNotification(`Action "${action}" triggered for property "${propertyName}"`, 'info');
+        // TODO: Implement actual property actions
+    }
+
+    handleUserAction(action, userEmail) {
+        this.showNotification(`Action "${action}" triggered for user "${userEmail}"`, 'info');
+        // TODO: Implement actual user actions
     }
 }
 

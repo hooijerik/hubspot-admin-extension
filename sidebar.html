@@ -23,6 +23,7 @@
             <button class="tab-btn active" data-tab="workflows">Workflows</button>
             <button class="tab-btn" data-tab="properties">Properties</button>
             <button class="tab-btn" data-tab="quick">Quick Actions</button>
+            <button class="tab-btn" data-tab="insights">Insights</button>
             <button class="tab-btn" data-tab="reports">Reports</button>
             <button class="tab-btn" data-tab="settings">Settings</button>
         </div>
@@ -140,6 +141,121 @@
             <div class="results-container">
                 <h3>Action Results</h3>
                 <div id="quickResults" class="results"></div>
+            </div>
+        </div>
+
+        <!-- Insights Tab -->
+        <div class="tab-content" id="insights-tab">
+            <div class="insights-container">
+                <div class="insights-header">
+                    <h3>CRM Hygiene Insights</h3>
+                    <div class="insights-filters">
+                        <select id="severityFilter">
+                            <option value="all">All Severities</option>
+                            <option value="high">High Risk</option>
+                            <option value="medium">Medium Risk</option>
+                            <option value="low">Low Risk</option>
+                        </select>
+                        <select id="objectFilter">
+                            <option value="all">All Objects</option>
+                            <option value="workflows">Workflows</option>
+                            <option value="properties">Properties</option>
+                            <option value="users">Users</option>
+                        </select>
+                        <button class="btn btn-secondary" id="refreshInsights">🔄 Refresh</button>
+                        <button class="btn btn-secondary" id="exportInsights">📊 Export CSV</button>
+                    </div>
+                </div>
+                
+                <div class="insights-summary">
+                    <div class="insight-card" id="workflowsCard">
+                        <h4>⚠️ Workflows</h4>
+                        <div class="insight-count" id="workflowsCount">-</div>
+                        <button class="btn btn-sm" id="viewWorkflows">View All</button>
+                    </div>
+                    <div class="insight-card" id="propertiesCard">
+                        <h4>📊 Properties</h4>
+                        <div class="insight-count" id="propertiesCount">-</div>
+                        <button class="btn btn-sm" id="viewProperties">View All</button>
+                    </div>
+                    <div class="insight-card" id="usersCard">
+                        <h4>👥 Users</h4>
+                        <div class="insight-count" id="usersCount">-</div>
+                        <button class="btn btn-sm" id="viewUsers">View All</button>
+                    </div>
+                </div>
+
+                <div class="insights-details" id="insightsDetails">
+                    <div class="insights-loading" id="insightsLoading" style="display: none;">
+                        <div class="loading-spinner"></div>
+                        <p>Analyzing your CRM data...</p>
+                    </div>
+                    
+                    <div class="insights-tables" id="insightsTables" style="display: none;">
+                        <!-- Workflows Table -->
+                        <div class="insight-section" id="workflowsSection">
+                            <h4>Workflow Issues</h4>
+                            <div class="table-container">
+                                <table id="workflowsTable" class="insights-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Workflow Name</th>
+                                            <th>Folder</th>
+                                            <th>Status</th>
+                                            <th>Last Edited</th>
+                                            <th>Risk Level</th>
+                                            <th>What's Missing</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Properties Table -->
+                        <div class="insight-section" id="propertiesSection">
+                            <h4>Unused Properties</h4>
+                            <div class="table-container">
+                                <table id="propertiesTable" class="insights-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Object</th>
+                                            <th>Property Name</th>
+                                            <th>Group</th>
+                                            <th>Type</th>
+                                            <th>Unused Since</th>
+                                            <th>Why It Matters</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Users Table -->
+                        <div class="insight-section" id="usersSection">
+                            <h4>Inactive Users</h4>
+                            <div class="table-container">
+                                <table id="usersTable" class="insights-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Email</th>
+                                            <th>Role</th>
+                                            <th>Last Login</th>
+                                            <th>Open Records</th>
+                                            <th>Suggested Action</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 

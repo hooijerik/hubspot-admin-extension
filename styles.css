@@ -531,3 +531,235 @@ body {
     font-size: 0.9rem;
     color: #495057;
 }
+
+/* Insights Tab Styles */
+.insights-container {
+    padding: 20px;
+}
+
+.insights-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.insights-header h3 {
+    margin: 0;
+    color: #333;
+}
+
+.insights-filters {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.insights-filters select {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: white;
+    font-size: 14px;
+}
+
+.insights-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.insight-card {
+    background: white;
+    border: 1px solid #e1e5e9;
+    border-radius: 8px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease;
+}
+
+.insight-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.insight-card h4 {
+    margin: 0 0 10px 0;
+    color: #333;
+    font-size: 16px;
+}
+
+.insight-count {
+    font-size: 32px;
+    font-weight: bold;
+    color: #ff7a59;
+    margin: 10px 0;
+}
+
+.insights-loading {
+    text-align: center;
+    padding: 40px;
+    color: #666;
+}
+
+.loading-spinner {
+    border: 3px solid #f3f3f3;
+    border-top: 3px solid #ff7a59;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 15px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.insights-tables {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+.insight-section {
+    background: white;
+    border: 1px solid #e1e5e9;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.insight-section h4 {
+    margin: 0;
+    padding: 15px 20px;
+    background: #f8f9fa;
+    border-bottom: 1px solid #e1e5e9;
+    color: #333;
+}
+
+.table-container {
+    overflow-x: auto;
+}
+
+.insights-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.insights-table th {
+    background: #f8f9fa;
+    padding: 12px 8px;
+    text-align: left;
+    font-weight: 600;
+    color: #333;
+    border-bottom: 2px solid #e1e5e9;
+}
+
+.insights-table td {
+    padding: 12px 8px;
+    border-bottom: 1px solid #f1f3f4;
+    vertical-align: top;
+}
+
+.insights-table tr:hover {
+    background: #f8f9fa;
+}
+
+.status-badge {
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.status-badge.on {
+    background: #d4edda;
+    color: #155724;
+}
+
+.status-badge.off {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.risk-badge {
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.risk-badge.high {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.risk-badge.medium {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.risk-badge.low {
+    background: #d1ecf1;
+    color: #0c5460;
+}
+
+.insights-table details {
+    margin: 0;
+}
+
+.insights-table details summary {
+    cursor: pointer;
+    color: #ff7a59;
+    font-weight: 500;
+}
+
+.insights-table details ul {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+
+.insights-table details li {
+    margin: 4px 0;
+    color: #666;
+}
+
+.btn-sm {
+    padding: 4px 8px;
+    font-size: 12px;
+    margin: 2px;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .insights-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .insights-filters {
+        justify-content: center;
+    }
+    
+    .insights-summary {
+        grid-template-columns: 1fr;
+    }
+    
+    .insights-table {
+        font-size: 12px;
+    }
+    
+    .insights-table th,
+    .insights-table td {
+        padding: 8px 4px;
+    }
+}
