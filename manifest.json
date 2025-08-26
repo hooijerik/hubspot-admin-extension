@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "HubSpot Admin Assistant",
+  "version": "1.0.0",
+  "description": "A Chrome extension for quick HubSpot admin actions via sidebar",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://*.hubspot.com/*",
+    "https://api.hubapi.com/*",
+    "https://api.openai.com/*"
+  ],
+  "side_panel": {
+    "default_path": "sidebar.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.hubspot.com/*"],
+      "js": ["content.js"]
+    }
+  ],
+  "action": {
+    "default_title": "HubSpot Admin Assistant",
+    "default_popup": "popup.html"
+  }
+}

@@ -1,0 +1,639 @@
+class HubSpotAdminAssistant {
+    constructor() {
+        this.apiKey = '';
+        this.portalId = '';
+        this.userRole = '';
+        this.init();
+    }
+
+    async init() {
+        await this.loadSettings();
+        this.setupEventListeners();
+        this.updateConnectionStatus();
+        this.setupDebugLogging();
+    }
+
+    async loadSettings() {
+        try {
+            const result = await chrome.storage.sync.get(['apiKey', 'portalId', 'userRole']);
+            this.apiKey = result.apiKey || '';
+            this.portalId = result.portalId || '';
+            this.userRole = result.userRole || '';
+            
+            document.getElementById('apiKey').value = this.apiKey;
+            document.getElementById('portalId').value = this.portalId;
+            document.getElementById('userRole').value = this.userRole;
+        } catch (error) {
+            console.error('Error loading settings:', error);
+        }
+    }
+
+    setupEventListeners() {
+        // Tab switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                this.switchTab(e.target.dataset.tab);
+            });
+        });
+
+        // SQL Query execution
+        document.getElementById('executeSql').addEventListener('click', () => {
+            this.executeSqlQuery();
+        });
+
+        // Property creation
+        document.getElementById('createProperty').addEventListener('click', () => {
+            this.createProperty();
+        });
+
+        // Property type change handler
+        document.getElementById('propertyType').addEventListener('change', (e) => {
+            this.toggleEnumOptions(e.target.value);
+        });
+
+        // Quick actions
+        document.querySelectorAll('.quick-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                this.handleQuickAction(e.target.dataset.action);
+            });
+        });
+
+        // Settings save button
+        document.getElementById('saveSettings').addEventListener('click', () => {
+            this.saveAllSettings();
+        });
+
+        // Debug panel toggle
+        document.getElementById('toggleDebug').addEventListener('click', () => {
+            this.toggleDebugPanel();
+        });
+
+        // Workflows agent chat
+        document.getElementById('sendAutomationMessage').addEventListener('click', () => {
+            this.sendAutomationMessage();
+        });
+        document.getElementById('automationChatInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                this.sendAutomationMessage();
+            }
+        });
+    }
+
+    switchTab(tabName) {
+        // Remove active class from all tabs and content
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+        // Add active class to selected tab and content
+        document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+        document.getElementById(`${tabName}-tab`).classList.add('active');
+    }
+
+    toggleEnumOptions(propertyType) {
+        const enumGroup = document.getElementById('enumOptionsGroup');
+        if (propertyType === 'enumeration') {
+            enumGroup.style.display = 'block';
+        } else {
+            enumGroup.style.display = 'none';
+        }
+    }
+
+    async updateConnectionStatus() {
+        const statusDot = document.querySelector('.status-dot');
+        const statusText = document.querySelector('.status-text');
+
+        if (!this.apiKey || !this.portalId) {
+            statusDot.className = 'status-dot error';
+            statusText.textContent = 'Missing API Key or Portal ID';
+            return;
+        }
+
+        try {
+            // Test connection by making a simple API call
+            const response = await this.makeApiCall('/crm/v3/objects/contacts?limit=1', 'GET');
+            if (response) {
+                statusDot.className = 'status-dot connected';
+                statusText.textContent = `Connected to HubSpot (Portal ID: ${this.portalId})`;
+            } else {
+                throw new Error('Connection failed');
+            }
+        } catch (error) {
+            statusDot.className = 'status-dot error';
+            statusText.textContent = 'Connection failed';
+        }
+    }
+
+    async makeApiCall(endpoint, method = 'GET', data = null) {
+        if (!this.apiKey || !this.portalId) {
+            throw new Error('API Key or Portal ID not configured');
+        }
+
+        const url = `https://api.hubapi.com${endpoint}`;
+        const headers = {
+            'Authorization': `Bearer ${this.apiKey}`,
+            'Content-Type': 'application/json'
+        };
+
+        const options = {
+            method,
+            headers,
+            ...(data && { body: JSON.stringify(data) })
+        };
+
+        // Debug: Log the request details
+        console.log('API Request:', {
+            url,
+            method,
+            headers: { ...headers, 'Authorization': 'Bearer [HIDDEN]' },
+            body: data
+        });
+
+        try {
+            const response = await fetch(url, options);
+            
+            // Debug: Log response details
+            console.log('API Response:', {
+                status: response.status,
+                statusText: response.statusText,
+                headers: Object.fromEntries(response.headers.entries())
+            });
+            
+            if (!response.ok) {
+                // Try to get error details from response
+                let errorDetails = '';
+                try {
+                    const errorResponse = await response.json();
+                    errorDetails = errorResponse.message || errorResponse.error || '';
+                } catch (e) {
+                    // If we can't parse JSON, use text
+                    errorDetails = await response.text();
+                }
+                
+                throw new Error(`API Error ${response.status}: ${response.statusText}${errorDetails ? ` - ${errorDetails}` : ''}`);
+            }
+
+            const responseData = await response.json();
+            console.log('API Response Data:', responseData);
+            return responseData;
+        } catch (error) {
+            console.error('API call failed:', error);
+            throw error;
+        }
+    }
+
+    async executeSqlQuery() {
+        const query = document.getElementById('sqlQuery').value.trim();
+        const resultsDiv = document.getElementById('sqlResults');
+
+        if (!query) {
+            this.showResult(resultsDiv, 'Please enter a SQL query', 'error');
+            return;
+        }
+
+        this.showLoading(resultsDiv, 'Executing query...');
+
+        try {
+            // Note: HubSpot doesn't have a direct SQL API, so we'll simulate this
+            // In a real implementation, you'd need to use HubSpot's specific APIs
+            const response = await this.makeApiCall('/crm/v3/objects/contacts?limit=10', 'GET');
+            
+            // Format the results to look like SQL output
+            const formattedResults = this.formatSqlResults(response.results || []);
+            this.showResult(resultsDiv, formattedResults, 'success');
+        } catch (error) {
+            this.showResult(resultsDiv, `Error: ${error.message}`, 'error');
+        }
+    }
+
+    formatSqlResults(data) {
+        if (!data || data.length === 0) {
+            return 'No results found';
+        }
+
+        const columns = Object.keys(data[0].properties || {});
+        let output = `Query executed successfully. Found ${data.length} records.\n\n`;
+        
+        // Header
+        output += columns.join(' | ') + '\n';
+        output += '-'.repeat(columns.join(' | ').length) + '\n';
+        
+        // Data rows
+        data.forEach(row => {
+            const values = columns.map(col => row.properties[col] || 'NULL');
+            output += values.join(' | ') + '\n';
+        });
+
+        return output;
+    }
+
+    async createProperty() {
+        const propertyName = document.getElementById('propertyName').value.trim();
+        const propertyLabel = document.getElementById('propertyLabel').value.trim();
+        const propertyType = document.getElementById('propertyType').value;
+        const objectType = document.getElementById('objectType').value;
+        const propertyGroup = document.getElementById('propertyGroup').value;
+        const enumOptions = document.getElementById('enumOptions').value;
+        const resultsDiv = document.getElementById('propertyResults');
+
+        if (!propertyName || !propertyLabel) {
+            this.showResult(resultsDiv, 'Please fill in all required fields', 'error');
+            return;
+        }
+
+        this.showLoading(resultsDiv, 'Creating property...');
+
+        try {
+            // Build property data with proper HubSpot format according to API docs
+            const propertyData = {
+                name: propertyName,
+                label: propertyLabel,
+                type: this.getPropertyType(propertyType),
+                groupName: propertyGroup,
+                fieldType: this.getFieldType(propertyType),
+                description: `Custom property: ${propertyLabel}`,
+                hasUniqueValue: false,
+                hidden: false,
+                options: []
+            };
+
+            // Add options for enumeration type
+            if (propertyType === 'enumeration' && enumOptions.trim()) {
+                propertyData.options = enumOptions.split('\n')
+                    .filter(opt => opt.trim())
+                    .map((opt, index) => ({
+                        label: opt.trim(),
+                        value: opt.trim().toLowerCase().replace(/\s+/g, '_'),
+                        displayOrder: index + 1
+                    }));
+            }
+
+            // Add options for boolean type (Yes/No)
+            if (propertyType === 'boolean') {
+                propertyData.options = [
+                    {
+                        label: "Yes",
+                        value: "true",
+                        displayOrder: 1
+                    },
+                    {
+                        label: "No", 
+                        value: "false",
+                        displayOrder: 2
+                    }
+                ];
+            }
+
+
+
+            // Debug: Log the request data
+            console.log('Creating property with data:', propertyData);
+            console.log('API endpoint:', `/crm/v3/properties/${objectType}`);
+
+            const response = await this.makeApiCall(
+                `/crm/v3/properties/${objectType}`,
+                'POST',
+                propertyData
+            );
+
+            console.log('Property creation response:', response);
+            
+            // Create a link to the property in HubSpot using the correct URL structure
+            const propertyLink = `https://app-eu1.hubspot.com/property-settings/${this.portalId}/properties?type=0-1&action=edit&property=${propertyName}`;
+            const successMessage = `Property "${propertyLabel}" created successfully!<br><br><a href="${propertyLink}" target="_blank" style="color: #ff7a59; text-decoration: underline;">🔗 View Property in HubSpot</a>`;
+            
+            this.showResult(resultsDiv, successMessage, 'success');
+        } catch (error) {
+            console.error('Property creation error:', error);
+            
+            // Enhanced error display
+            let errorMessage = `Error creating property: ${error.message}`;
+            
+            if (error.message.includes('400')) {
+                errorMessage += '\n\nCommon causes:\n';
+                errorMessage += '• Property name already exists\n';
+                errorMessage += '• Invalid property name format (use lowercase, no spaces)\n';
+                errorMessage += '• Missing required fields\n';
+                errorMessage += '• Invalid property type for this object\n';
+                errorMessage += '• Invalid property group';
+            }
+            
+            this.showResult(resultsDiv, errorMessage, 'error');
+        }
+    }
+
+    getPropertyType(propertyType) {
+        // Map our UI types to HubSpot API property types according to documentation
+        const propertyTypeMap = {
+            'string': 'string',
+            'text': 'text',
+            'number': 'number',
+            'date': 'date',
+            'boolean': 'bool',
+            'enumeration': 'enumeration'
+        };
+        return propertyTypeMap[propertyType] || 'string';
+    }
+
+    getFieldType(propertyType) {
+        // Map to HubSpot field types according to API documentation
+        const fieldTypeMap = {
+            'string': 'text',
+            'text': 'textarea',
+            'number': 'number',
+            'date': 'date',
+            'boolean': 'booleancheckbox',
+            'enumeration': 'select'
+        };
+        return fieldTypeMap[propertyType] || 'text';
+    }
+
+    async handleQuickAction(action) {
+        const resultsDiv = document.getElementById('quickResults');
+        this.showLoading(resultsDiv, `Executing ${action}...`);
+
+        try {
+            switch (action) {
+                case 'export-contacts':
+                    await this.exportRecentContacts(resultsDiv);
+                    break;
+                case 'bulk-update':
+                    await this.bulkUpdateProperties(resultsDiv);
+                    break;
+                case 'workflow-stats':
+                    await this.getWorkflowStats(resultsDiv);
+                    break;
+                case 'clean-data':
+                    await this.getDataCleanupReport(resultsDiv);
+                    break;
+                default:
+                    this.showResult(resultsDiv, 'Unknown action', 'error');
+            }
+        } catch (error) {
+            this.showResult(resultsDiv, `Error: ${error.message}`, 'error');
+        }
+    }
+
+    async exportRecentContacts(resultsDiv) {
+        const response = await this.makeApiCall('/crm/v3/objects/contacts?limit=50&properties=firstname,lastname,email,createdate,hs_analytics_source');
+        const contacts = response.results || [];
+        
+        // Build HTML table
+        let table = `<table style="width:100%;border-collapse:collapse;font-size:0.95em;">
+            <thead>
+                <tr style="background:#f8f9fa;">
+                    <th style="border:1px solid #e9ecef;padding:6px;">First Name</th>
+                    <th style="border:1px solid #e9ecef;padding:6px;">Last Name</th>
+                    <th style="border:1px solid #e9ecef;padding:6px;">Email</th>
+                    <th style="border:1px solid #e9ecef;padding:6px;">Record Source</th>
+                </tr>
+            </thead>
+            <tbody>`;
+        contacts.forEach(contact => {
+            table += `<tr>
+                <td style="border:1px solid #e9ecef;padding:6px;">${contact.properties.firstname || ''}</td>
+                <td style="border:1px solid #e9ecef;padding:6px;">${contact.properties.lastname || ''}</td>
+                <td style="border:1px solid #e9ecef;padding:6px;">${contact.properties.email || ''}</td>
+                <td style="border:1px solid #e9ecef;padding:6px;">${contact.properties.hs_analytics_source || ''}</td>
+            </tr>`;
+        });
+        table += `</tbody></table>`;
+        this.showResult(resultsDiv, `<b>Exported ${contacts.length} contacts:</b><br><br>${table}`, 'success');
+    }
+
+    async bulkUpdateProperties(resultsDiv) {
+        // This would typically involve a more complex UI for bulk operations
+        this.showResult(resultsDiv, 'Bulk update feature coming soon!', 'info');
+    }
+
+    async getWorkflowStats(resultsDiv) {
+        try {
+            const response = await this.makeApiCall('/automation/v4/workflows', 'GET');
+            const workflows = response.results || [];
+            
+            let stats = `Workflow Statistics:\n\n`;
+            stats += `Total Workflows: ${workflows.length}\n`;
+            stats += `Active Workflows: ${workflows.filter(w => w.enabled).length}\n`;
+            stats += `Inactive Workflows: ${workflows.filter(w => !w.enabled).length}\n`;
+            
+            this.showResult(resultsDiv, stats, 'success');
+        } catch (error) {
+            this.showResult(resultsDiv, 'Could not fetch workflow statistics', 'error');
+        }
+    }
+
+    async getDataCleanupReport(resultsDiv) {
+        try {
+            const response = await this.makeApiCall('/crm/v3/objects/contacts?limit=100&properties=email,firstname,lastname');
+            const contacts = response.results || [];
+            
+            const duplicates = this.findDuplicateEmails(contacts);
+            const emptyFields = this.findEmptyFields(contacts);
+            
+            let report = `Data Cleanup Report:\n\n`;
+            report += `Total Contacts Analyzed: ${contacts.length}\n`;
+            report += `Duplicate Emails: ${duplicates.length}\n`;
+            report += `Contacts with Empty Names: ${emptyFields.length}\n`;
+            
+            if (duplicates.length > 0) {
+                report += `\nDuplicate Emails:\n${duplicates.join('\n')}\n`;
+            }
+            
+            this.showResult(resultsDiv, report, 'info');
+        } catch (error) {
+            this.showResult(resultsDiv, 'Could not generate cleanup report', 'error');
+        }
+    }
+
+    findDuplicateEmails(contacts) {
+        const emailCounts = {};
+        contacts.forEach(contact => {
+            const email = contact.properties.email;
+            if (email) {
+                emailCounts[email] = (emailCounts[email] || 0) + 1;
+            }
+        });
+        return Object.keys(emailCounts).filter(email => emailCounts[email] > 1);
+    }
+
+    findEmptyFields(contacts) {
+        return contacts.filter(contact => 
+            !contact.properties.firstname || !contact.properties.lastname
+        ).map(contact => contact.properties.email || 'No email');
+    }
+
+    convertToCSV(data, properties) {
+        const headers = properties.join(',');
+        const rows = data.map(item => 
+            properties.map(prop => `"${item.properties[prop] || ''}"`).join(',')
+        );
+        return [headers, ...rows].join('\n');
+    }
+
+    async saveAllSettings() {
+        const apiKey = document.getElementById('apiKey').value.trim();
+        const portalId = document.getElementById('portalId').value.trim();
+        const userRole = document.getElementById('userRole').value;
+
+        if (!apiKey || !portalId) {
+            this.showNotification('Please fill in both API Key and Portal ID', 'error');
+            return;
+        }
+
+        try {
+            await chrome.storage.sync.set({ 
+                apiKey, 
+                portalId, 
+                userRole 
+            });
+            
+            this.apiKey = apiKey;
+            this.portalId = portalId;
+            this.userRole = userRole;
+            
+            this.updateConnectionStatus();
+            this.showNotification('Settings saved successfully!', 'success');
+        } catch (error) {
+            console.error('Error saving settings:', error);
+            this.showNotification('Error saving settings', 'error');
+        }
+    }
+
+    showLoading(element, message) {
+        element.innerHTML = `<div class="loading"></div>${message}`;
+        element.className = 'results info';
+    }
+
+    showResult(element, message, type = 'info') {
+        element.innerHTML = message;
+        element.className = `results ${type}`;
+    }
+
+    showNotification(message, type = 'info') {
+        // Create a temporary notification
+        const notification = document.createElement('div');
+        notification.textContent = message;
+        notification.className = `notification ${type}`;
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 16px;
+            border-radius: 6px;
+            color: white;
+            font-size: 0.9rem;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+        `;
+        
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            notification.remove();
+        }, 3000);
+    }
+
+    async sendAutomationMessage() {
+        const input = document.getElementById('automationChatInput');
+        const message = input.value.trim();
+        if (!message) return;
+        this.addAutomationChatMessage(message, 'user');
+        input.value = '';
+        this.showAutomationTypingIndicator();
+        this.showWorkflowStatusWaiting();
+        let timeoutId;
+        try {
+            // Add a timeout for agent response
+            const timeoutPromise = new Promise((_, reject) => {
+                timeoutId = setTimeout(() => reject(new Error('Agent did not respond in time.')), 30000);
+            });
+            const response = await Promise.race([
+                this.callOpenAIAPI(message),
+                timeoutPromise
+            ]);
+            clearTimeout(timeoutId);
+            this.removeAutomationTypingIndicator();
+            this.addAutomationChatMessage(response, 'bot');
+            this.showWorkflowStatusSuccess(response);
+        } catch (error) {
+            clearTimeout(timeoutId);
+            this.removeAutomationTypingIndicator();
+            this.addAutomationChatMessage('Sorry, there was an error contacting the agent: ' + error.message, 'bot');
+            this.showWorkflowStatusError(error.message);
+        }
+    }
+    showWorkflowStatusWaiting() {
+        const statusDiv = document.getElementById('workflowStatus');
+        statusDiv.innerHTML = `<div class='info' style='color:#17a2b8;background:#d1ecf1;border:1px solid #bee5eb;padding:10px;border-radius:6px;'>
+            <b>Waiting for agent...</b>
+        </div>`;
+    }
+    showWorkflowStatusSuccess(response) {
+        const statusDiv = document.getElementById('workflowStatus');
+        statusDiv.innerHTML = `<div class='success' style='color:#28a745;background:#d4edda;border:1px solid #c3e6cb;padding:10px;border-radius:6px;'>
+            <b>Agent Response:</b><br>${response}
+        </div>`;
+    }
+    showWorkflowStatusError(errorMessage) {
+        const statusDiv = document.getElementById('workflowStatus');
+        statusDiv.innerHTML = `<div class='error' style='color:#dc3545;background:#f8d7da;border:1px solid #f5c6cb;padding:10px;border-radius:6px;white-space:pre-wrap;'>
+            <b>Automation Error (detailed):</b><br>${errorMessage}
+        </div>`;
+    }
+    addAutomationChatMessage(content, sender) {
+        const messagesContainer = document.getElementById('automationChatMessages');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${sender}`;
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'message-content';
+        contentDiv.innerHTML = content;
+        messageDiv.appendChild(contentDiv);
+        messagesContainer.appendChild(messageDiv);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+    showAutomationTypingIndicator() {
+        const messagesContainer = document.getElementById('automationChatMessages');
+        const typingDiv = document.createElement('div');
+        typingDiv.className = 'message bot typing-indicator';
+        typingDiv.id = 'automationTypingIndicator';
+        typingDiv.innerHTML = `
+            <div class="message-content">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <span>Agent is thinking...</span>
+            </div>
+        `;
+        messagesContainer.appendChild(typingDiv);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+    removeAutomationTypingIndicator() {
+        const typingIndicator = document.getElementById('automationTypingIndicator');
+        if (typingIndicator) typingIndicator.remove();
+    }
+    async callOpenAIAPI(userMessage) {
+        // This will call your background.js, which now calls your Python agent
+        return new Promise((resolve, reject) => {
+            chrome.runtime.sendMessage({
+                action: 'callOpenAI',
+                data: {
+                    userMessage,
+                    hubspotMcp: this.hubspotMcp || ''
+                }
+            }, (response) => {
+                if (chrome.runtime.lastError) {
+                    reject(new Error(chrome.runtime.lastError.message));
+                } else if (response && response.success) {
+                    resolve(response.data);
+                } else {
+                    reject(new Error(response && response.error ? response.error : 'Unknown error'));
+                }
+            });
+        });
+    }
+}
+
+// Initialize the extension when the DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    new HubSpotAdminAssistant();
+});

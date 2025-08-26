@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HubSpot Admin Assistant</title>
+    <style>
+        body {
+            width: 300px;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #ff7a59 0%, #ff6b6b 100%);
+            color: white;
+            margin: 0;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            font-size: 1.2rem;
+            margin: 0 0 10px 0;
+        }
+        
+        .status {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            color: white;
+            text-decoration: none;
+            text-align: center;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+        
+        .button.primary {
+            background: rgba(255, 255, 255, 0.9);
+            color: #ff7a59;
+            font-weight: 600;
+        }
+        
+        .button.primary:hover {
+            background: white;
+        }
+        
+        .info {
+            font-size: 0.8rem;
+            opacity: 0.8;
+            margin-top: 15px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>HubSpot Admin Assistant</h1>
+        <div class="status" id="status">Ready to help!</div>
+    </div>
+    
+    <button class="button primary" id="openSidebar">Open Chat & Admin Panel</button>
+    <button class="button" id="testConnection">Test Connection</button>
+    
+    <div class="info">
+        Click "Open Admin Panel" to access SQL queries, property creation, and quick actions.
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>
