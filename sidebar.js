@@ -101,6 +101,20 @@ class HubSpotAdminAssistant {
         document.getElementById('objectFilter').addEventListener('change', () => {
             this.filterInsights();
         });
+
+        // Audit functionality
+        document.getElementById('runAudit').addEventListener('click', () => {
+            this.runFullAudit();
+        });
+        document.getElementById('exportAudit').addEventListener('click', () => {
+            this.exportAuditReport();
+        });
+        document.getElementById('auditCategoryFilter').addEventListener('change', () => {
+            this.filterAuditResults();
+        });
+        document.getElementById('auditSeverityFilter').addEventListener('change', () => {
+            this.filterAuditResults();
+        });
     }
 
     switchTab(tabName) {
@@ -877,6 +891,732 @@ class HubSpotAdminAssistant {
     handleUserAction(action, userEmail) {
         this.showNotification(`Action "${action}" triggered for user "${userEmail}"`, 'info');
         // TODO: Implement actual user actions
+    }
+
+    // ============================================
+    // AUDIT FUNCTIONALITY
+    // ============================================
+
+    async runFullAudit() {
+        // Show progress
+        document.getElementById('auditProgress').style.display = 'block';
+        document.getElementById('auditSummary').style.display = 'none';
+        document.getElementById('auditFilters').style.display = 'none';
+        document.getElementById('auditResults').style.display = 'none';
+
+        this.auditResults = {
+            dataQuality: [],
+            security: [],
+            performance: [],
+            configuration: [],
+            usage: []
+        };
+
+        try {
+            // Run all audit checks sequentially with progress updates
+            await this.updateProgress(10, 'Checking data quality...');
+            await this.auditDataQuality();
+
+            await this.updateProgress(30, 'Analyzing security & compliance...');
+            await this.auditSecurityCompliance();
+
+            await this.updateProgress(50, 'Evaluating performance & health...');
+            await this.auditPerformanceHealth();
+
+            await this.updateProgress(70, 'Reviewing configuration...');
+            await this.auditConfiguration();
+
+            await this.updateProgress(90, 'Analyzing usage patterns...');
+            await this.auditUsageAnalytics();
+
+            await this.updateProgress(100, 'Generating report...');
+
+            // Display results
+            this.displayAuditResults();
+
+            this.showNotification('Audit completed successfully!', 'success');
+        } catch (error) {
+            console.error('Audit error:', error);
+            this.showNotification('Audit failed: ' + error.message, 'error');
+        } finally {
+            document.getElementById('auditProgress').style.display = 'none';
+        }
+    }
+
+    updateProgress(percent, text) {
+        return new Promise(resolve => {
+            document.getElementById('progressFill').style.width = percent + '%';
+            document.getElementById('progressText').textContent = text;
+            setTimeout(resolve, 100);
+        });
+    }
+
+    // Data Quality Audits
+    async auditDataQuality() {
+        const checks = [];
+
+        // Check for duplicate contacts by email
+        checks.push(this.checkDuplicateContacts());
+
+        // Check for missing required fields
+        checks.push(this.checkMissingFields());
+
+        // Check for invalid/malformed data
+        checks.push(this.checkInvalidData());
+
+        // Check for incomplete records
+        checks.push(this.checkIncompleteRecords());
+
+        const results = await Promise.all(checks);
+        this.auditResults.dataQuality = results.flat();
+    }
+
+    async checkDuplicateContacts() {
+        try {
+            const response = await this.makeApiCall('/crm/v3/objects/contacts?limit=100&properties=email,firstname,lastname');
+            const contacts = response.results || [];
+
+            const emailMap = {};
+            contacts.forEach(contact => {
+                const email = contact.properties.email;
+                if (email) {
+                    if (!emailMap[email]) emailMap[email] = [];
+                    emailMap[email].push(contact);
+                }
+            });
+
+            const duplicates = Object.entries(emailMap).filter(([_, list]) => list.length > 1);
+
+            if (duplicates.length > 0) {
+                return {
+                    category: 'data-quality',
+                    severity: 'critical',
+                    title: 'Duplicate Contact Emails Detected',
+                    description: `Found ${duplicates.length} duplicate email addresses across ${duplicates.reduce((sum, [_, list]) => sum + list.length, 0)} contacts. This can cause issues with email marketing and reporting.`,
+                    details: duplicates.slice(0, 5).map(([email, list]) => `${email} (${list.length} duplicates)`).join('\n'),
+                    recommendation: 'Review and merge duplicate contacts to maintain data integrity.',
+                    link: `https://app.hubspot.com/contacts/${this.portalId}/contacts/list/view/all/`
+                };
+            } else {
+                return {
+                    category: 'data-quality',
+                    severity: 'passed',
+                    title: 'No Duplicate Contacts Found',
+                    description: 'All contacts have unique email addresses.',
+                    recommendation: 'Continue monitoring for duplicates.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'data-quality',
+                severity: 'warning',
+                title: 'Could Not Check Duplicate Contacts',
+                description: 'Unable to verify duplicate contacts: ' + error.message,
+                recommendation: 'Check API permissions and try again.'
+            };
+        }
+    }
+
+    async checkMissingFields() {
+        try {
+            const response = await this.makeApiCall('/crm/v3/objects/contacts?limit=100&properties=email,firstname,lastname,phone,company');
+            const contacts = response.results || [];
+
+            const missingFields = contacts.filter(contact => {
+                const props = contact.properties;
+                return !props.firstname || !props.lastname || !props.email;
+            });
+
+            if (missingFields.length > 0) {
+                return {
+                    category: 'data-quality',
+                    severity: 'warning',
+                    title: 'Contacts Missing Required Fields',
+                    description: `${missingFields.length} out of ${contacts.length} contacts are missing required fields (firstname, lastname, or email).`,
+                    details: `Missing data ratio: ${((missingFields.length / contacts.length) * 100).toFixed(1)}%`,
+                    recommendation: 'Update contact records to include required information or create validation rules.',
+                    link: `https://app.hubspot.com/contacts/${this.portalId}/contacts/list/view/all/`
+                };
+            } else {
+                return {
+                    category: 'data-quality',
+                    severity: 'passed',
+                    title: 'All Contacts Have Required Fields',
+                    description: 'All checked contacts have firstname, lastname, and email populated.',
+                    recommendation: 'Maintain data quality standards.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'data-quality',
+                severity: 'info',
+                title: 'Could Not Check Missing Fields',
+                description: 'Unable to verify missing fields: ' + error.message,
+                recommendation: 'Verify API access and retry.'
+            };
+        }
+    }
+
+    async checkInvalidData() {
+        try {
+            const response = await this.makeApiCall('/crm/v3/objects/contacts?limit=100&properties=email,phone,website');
+            const contacts = response.results || [];
+
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            const invalidEmails = contacts.filter(c => {
+                const email = c.properties.email;
+                return email && !emailRegex.test(email);
+            });
+
+            if (invalidEmails.length > 0) {
+                return {
+                    category: 'data-quality',
+                    severity: 'critical',
+                    title: 'Invalid Email Addresses Found',
+                    description: `Found ${invalidEmails.length} contacts with malformed email addresses.`,
+                    details: invalidEmails.slice(0, 5).map(c => c.properties.email).join('\n'),
+                    recommendation: 'Clean up invalid email addresses to improve deliverability.',
+                    link: `https://app.hubspot.com/contacts/${this.portalId}/contacts/list/view/all/`
+                };
+            } else {
+                return {
+                    category: 'data-quality',
+                    severity: 'passed',
+                    title: 'Email Data Validation Passed',
+                    description: 'All email addresses appear to be valid.',
+                    recommendation: 'Continue validating new email entries.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'data-quality',
+                severity: 'info',
+                title: 'Could Not Validate Email Data',
+                description: 'Unable to validate email addresses: ' + error.message,
+                recommendation: 'Check API access and retry.'
+            };
+        }
+    }
+
+    async checkIncompleteRecords() {
+        try {
+            const response = await this.makeApiCall('/crm/v3/objects/deals?limit=100&properties=dealname,amount,dealstage,closedate');
+            const deals = response.results || [];
+
+            const incomplete = deals.filter(deal => {
+                const props = deal.properties;
+                return !props.dealname || !props.amount || !props.dealstage;
+            });
+
+            if (incomplete.length > 10) {
+                return {
+                    category: 'data-quality',
+                    severity: 'warning',
+                    title: 'Incomplete Deal Records',
+                    description: `${incomplete.length} out of ${deals.length} deals are missing critical information (name, amount, or stage).`,
+                    details: `Incomplete ratio: ${((incomplete.length / deals.length) * 100).toFixed(1)}%`,
+                    recommendation: 'Ensure sales team completes all required deal fields.',
+                    link: `https://app.hubspot.com/contacts/${this.portalId}/deals/list/view/all/`
+                };
+            } else {
+                return {
+                    category: 'data-quality',
+                    severity: 'passed',
+                    title: 'Deal Records Complete',
+                    description: 'Most deals have all critical fields populated.',
+                    recommendation: 'Continue enforcing data entry standards.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'data-quality',
+                severity: 'info',
+                title: 'Could Not Check Deal Completeness',
+                description: 'Unable to verify deal completeness: ' + error.message,
+                recommendation: 'Verify API permissions.'
+            };
+        }
+    }
+
+    // Security & Compliance Audits
+    async auditSecurityCompliance() {
+        const checks = [];
+
+        checks.push(this.checkUserActivity());
+        checks.push(this.checkAPIUsage());
+        checks.push(this.checkDataRetention());
+
+        const results = await Promise.all(checks);
+        this.auditResults.security = results.flat();
+    }
+
+    async checkUserActivity() {
+        try {
+            // Note: HubSpot's public API has limited user management endpoints
+            // This is a placeholder for when proper user API access is available
+            return {
+                category: 'security',
+                severity: 'info',
+                title: 'User Activity Monitoring',
+                description: 'User activity monitoring requires additional API permissions.',
+                recommendation: 'Review user access regularly through HubSpot settings.',
+                link: `https://app.hubspot.com/settings/${this.portalId}/users`
+            };
+        } catch (error) {
+            return {
+                category: 'security',
+                severity: 'info',
+                title: 'User Activity Check Unavailable',
+                description: 'Cannot access user activity data via API.',
+                recommendation: 'Monitor user activity through HubSpot admin panel.'
+            };
+        }
+    }
+
+    async checkAPIUsage() {
+        return {
+            category: 'security',
+            severity: 'info',
+            title: 'API Usage Monitoring',
+            description: 'Monitor your API usage to avoid hitting rate limits.',
+            recommendation: 'Check API usage regularly and implement rate limiting in integrations.',
+            link: `https://app.hubspot.com/integrations-settings/${this.portalId}/installed`
+        };
+    }
+
+    async checkDataRetention() {
+        return {
+            category: 'security',
+            severity: 'info',
+            title: 'Data Retention Policy Review',
+            description: 'Ensure your data retention policies comply with GDPR and other regulations.',
+            recommendation: 'Review and document data retention policies for all object types.',
+            link: `https://app.hubspot.com/settings/${this.portalId}/privacy`
+        };
+    }
+
+    // Performance & Health Audits
+    async auditPerformanceHealth() {
+        const checks = [];
+
+        checks.push(this.checkWorkflowPerformance());
+        checks.push(this.checkFormPerformance());
+        checks.push(this.checkEmailHealth());
+
+        const results = await Promise.all(checks);
+        this.auditResults.performance = results.flat();
+    }
+
+    async checkWorkflowPerformance() {
+        try {
+            const response = await this.makeApiCall('/automation/v4/workflows', 'GET');
+            const workflows = response.results || [];
+
+            const activeWorkflows = workflows.filter(w => w.enabled);
+            const inactiveWorkflows = workflows.filter(w => !w.enabled);
+
+            if (inactiveWorkflows.length > activeWorkflows.length) {
+                return {
+                    category: 'performance',
+                    severity: 'warning',
+                    title: 'High Number of Inactive Workflows',
+                    description: `You have ${inactiveWorkflows.length} inactive workflows vs ${activeWorkflows.length} active ones. Consider archiving unused workflows.`,
+                    details: `Total: ${workflows.length} | Active: ${activeWorkflows.length} | Inactive: ${inactiveWorkflows.length}`,
+                    recommendation: 'Archive or delete workflows that are no longer needed to reduce clutter.',
+                    link: `https://app.hubspot.com/workflows/${this.portalId}`
+                };
+            } else {
+                return {
+                    category: 'performance',
+                    severity: 'passed',
+                    title: 'Workflow Organization Healthy',
+                    description: `Active workflows (${activeWorkflows.length}) outnumber inactive ones (${inactiveWorkflows.length}).`,
+                    recommendation: 'Continue monitoring workflow performance.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'performance',
+                severity: 'warning',
+                title: 'Could Not Check Workflow Performance',
+                description: 'Unable to analyze workflows: ' + error.message,
+                recommendation: 'Verify API access to workflow endpoints.'
+            };
+        }
+    }
+
+    async checkFormPerformance() {
+        return {
+            category: 'performance',
+            severity: 'info',
+            title: 'Form Performance Analysis',
+            description: 'Review form submission rates and conversion metrics.',
+            recommendation: 'Analyze form performance in HubSpot analytics and optimize low-performing forms.',
+            link: `https://app.hubspot.com/forms/${this.portalId}`
+        };
+    }
+
+    async checkEmailHealth() {
+        return {
+            category: 'performance',
+            severity: 'info',
+            title: 'Email Deliverability Check',
+            description: 'Monitor email bounce rates, spam complaints, and deliverability scores.',
+            recommendation: 'Review email health metrics and maintain good sender reputation.',
+            link: `https://app.hubspot.com/email/${this.portalId}`
+        };
+    }
+
+    // Configuration Review Audits
+    async auditConfiguration() {
+        const checks = [];
+
+        checks.push(this.checkPipelineConfiguration());
+        checks.push(this.checkPropertyConfiguration());
+        checks.push(this.checkIntegrations());
+
+        const results = await Promise.all(checks);
+        this.auditResults.configuration = results.flat();
+    }
+
+    async checkPipelineConfiguration() {
+        try {
+            const dealPipelines = await this.makeApiCall('/crm/v3/pipelines/deals', 'GET');
+            const pipelines = dealPipelines.results || [];
+
+            if (pipelines.length === 0) {
+                return {
+                    category: 'configuration',
+                    severity: 'critical',
+                    title: 'No Deal Pipelines Configured',
+                    description: 'No deal pipelines found. This is essential for sales tracking.',
+                    recommendation: 'Create at least one deal pipeline with appropriate stages.',
+                    link: `https://app.hubspot.com/sales-products-settings/${this.portalId}/pipelines`
+                };
+            }
+
+            // Check for pipelines with too few stages
+            const pipelinesWithFewStages = pipelines.filter(p => (p.stages || []).length < 3);
+
+            if (pipelinesWithFewStages.length > 0) {
+                return {
+                    category: 'configuration',
+                    severity: 'warning',
+                    title: 'Pipelines With Limited Stages',
+                    description: `${pipelinesWithFewStages.length} pipeline(s) have fewer than 3 stages, which may not provide enough granularity.`,
+                    details: pipelinesWithFewStages.map(p => `${p.label}: ${(p.stages || []).length} stages`).join('\n'),
+                    recommendation: 'Consider adding more stages to better track deal progression.',
+                    link: `https://app.hubspot.com/sales-products-settings/${this.portalId}/pipelines`
+                };
+            } else {
+                return {
+                    category: 'configuration',
+                    severity: 'passed',
+                    title: 'Pipeline Configuration Looks Good',
+                    description: `${pipelines.length} pipeline(s) configured with appropriate stages.`,
+                    recommendation: 'Continue monitoring pipeline effectiveness.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'configuration',
+                severity: 'warning',
+                title: 'Could Not Check Pipeline Configuration',
+                description: 'Unable to verify pipelines: ' + error.message,
+                recommendation: 'Check API permissions for pipeline endpoints.'
+            };
+        }
+    }
+
+    async checkPropertyConfiguration() {
+        try {
+            const contactProps = await this.makeApiCall('/crm/v3/properties/contacts', 'GET');
+            const properties = contactProps.results || [];
+
+            const customProps = properties.filter(p => !p.name.startsWith('hs_') && !p.name.startsWith('hubspot_'));
+
+            if (customProps.length === 0) {
+                return {
+                    category: 'configuration',
+                    severity: 'info',
+                    title: 'No Custom Contact Properties',
+                    description: 'You have not created any custom contact properties.',
+                    recommendation: 'Consider creating custom properties to track business-specific data.',
+                    link: `https://app.hubspot.com/property-settings/${this.portalId}/properties`
+                };
+            } else if (customProps.length > 100) {
+                return {
+                    category: 'configuration',
+                    severity: 'warning',
+                    title: 'High Number of Custom Properties',
+                    description: `You have ${customProps.length} custom contact properties. Too many properties can slow down data entry.`,
+                    recommendation: 'Review and archive unused custom properties.',
+                    link: `https://app.hubspot.com/property-settings/${this.portalId}/properties`
+                };
+            } else {
+                return {
+                    category: 'configuration',
+                    severity: 'passed',
+                    title: 'Healthy Property Configuration',
+                    description: `${customProps.length} custom contact properties configured.`,
+                    recommendation: 'Continue managing properties effectively.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'configuration',
+                severity: 'info',
+                title: 'Could Not Check Property Configuration',
+                description: 'Unable to verify properties: ' + error.message,
+                recommendation: 'Check API permissions.'
+            };
+        }
+    }
+
+    async checkIntegrations() {
+        return {
+            category: 'configuration',
+            severity: 'info',
+            title: 'Integration Health Check',
+            description: 'Review active integrations and ensure they are functioning correctly.',
+            recommendation: 'Regularly audit connected apps and remove unused integrations.',
+            link: `https://app.hubspot.com/integrations-settings/${this.portalId}/installed`
+        };
+    }
+
+    // Usage Analytics Audits
+    async auditUsageAnalytics() {
+        const checks = [];
+
+        checks.push(this.checkWorkflowUsage());
+        checks.push(this.checkPropertyUsage());
+        checks.push(this.checkUserAdoption());
+
+        const results = await Promise.all(checks);
+        this.auditResults.usage = results.flat();
+    }
+
+    async checkWorkflowUsage() {
+        try {
+            const response = await this.makeApiCall('/automation/v4/workflows', 'GET');
+            const workflows = response.results || [];
+
+            const activeWorkflows = workflows.filter(w => w.enabled);
+            const totalWorkflows = workflows.length;
+
+            const usageRate = totalWorkflows > 0 ? (activeWorkflows.length / totalWorkflows * 100) : 0;
+
+            if (usageRate < 30) {
+                return {
+                    category: 'usage',
+                    severity: 'warning',
+                    title: 'Low Workflow Utilization',
+                    description: `Only ${usageRate.toFixed(1)}% of workflows are active (${activeWorkflows.length}/${totalWorkflows}).`,
+                    recommendation: 'Clean up unused workflows or activate workflows to improve automation.',
+                    link: `https://app.hubspot.com/workflows/${this.portalId}`
+                };
+            } else {
+                return {
+                    category: 'usage',
+                    severity: 'passed',
+                    title: 'Good Workflow Utilization',
+                    description: `${usageRate.toFixed(1)}% of workflows are actively being used.`,
+                    recommendation: 'Continue leveraging automation effectively.'
+                };
+            }
+        } catch (error) {
+            return {
+                category: 'usage',
+                severity: 'info',
+                title: 'Could Not Check Workflow Usage',
+                description: 'Unable to analyze workflow usage: ' + error.message,
+                recommendation: 'Verify API access.'
+            };
+        }
+    }
+
+    async checkPropertyUsage() {
+        try {
+            const contactProps = await this.makeApiCall('/crm/v3/properties/contacts', 'GET');
+            const properties = contactProps.results || [];
+
+            const customProps = properties.filter(p => !p.name.startsWith('hs_') && !p.name.startsWith('hubspot_'));
+
+            return {
+                category: 'usage',
+                severity: 'info',
+                title: 'Property Usage Analysis',
+                description: `You have ${customProps.length} custom properties. Monitor which ones are actively used.`,
+                recommendation: 'Use the Insights tab to identify and remove unused properties.',
+                link: `https://app.hubspot.com/property-settings/${this.portalId}/properties`
+            };
+        } catch (error) {
+            return {
+                category: 'usage',
+                severity: 'info',
+                title: 'Could Not Analyze Property Usage',
+                description: 'Unable to check property usage: ' + error.message,
+                recommendation: 'Check API permissions.'
+            };
+        }
+    }
+
+    async checkUserAdoption() {
+        return {
+            category: 'usage',
+            severity: 'info',
+            title: 'User Adoption Metrics',
+            description: 'Monitor how actively team members are using HubSpot.',
+            recommendation: 'Review user activity logs and provide training for underutilized features.',
+            link: `https://app.hubspot.com/settings/${this.portalId}/users`
+        };
+    }
+
+    // Display Audit Results
+    displayAuditResults() {
+        // Calculate summary counts
+        const allResults = [
+            ...this.auditResults.dataQuality,
+            ...this.auditResults.security,
+            ...this.auditResults.performance,
+            ...this.auditResults.configuration,
+            ...this.auditResults.usage
+        ];
+
+        const criticalCount = allResults.filter(r => r.severity === 'critical').length;
+        const warningCount = allResults.filter(r => r.severity === 'warning').length;
+        const infoCount = allResults.filter(r => r.severity === 'info').length;
+        const passedCount = allResults.filter(r => r.severity === 'passed').length;
+
+        document.getElementById('criticalCount').textContent = criticalCount;
+        document.getElementById('warningCount').textContent = warningCount;
+        document.getElementById('infoCount').textContent = infoCount;
+        document.getElementById('passedCount').textContent = passedCount;
+
+        // Populate each section
+        this.populateAuditSection('dataQualityItems', this.auditResults.dataQuality);
+        this.populateAuditSection('securityItems', this.auditResults.security);
+        this.populateAuditSection('performanceItems', this.auditResults.performance);
+        this.populateAuditSection('configurationItems', this.auditResults.configuration);
+        this.populateAuditSection('usageItems', this.auditResults.usage);
+
+        // Show results
+        document.getElementById('auditSummary').style.display = 'block';
+        document.getElementById('auditFilters').style.display = 'block';
+        document.getElementById('auditResults').style.display = 'block';
+    }
+
+    populateAuditSection(containerId, items) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+
+        items.forEach(item => {
+            const itemDiv = document.createElement('div');
+            itemDiv.className = `audit-item severity-${item.severity}`;
+            itemDiv.dataset.severity = item.severity;
+            itemDiv.dataset.category = item.category;
+
+            const severityIcons = {
+                critical: '🚨',
+                warning: '⚠️',
+                info: 'ℹ️',
+                passed: '✅'
+            };
+
+            itemDiv.innerHTML = `
+                <div class="audit-item-header">
+                    <span class="severity-badge ${item.severity}">${severityIcons[item.severity]} ${item.severity.toUpperCase()}</span>
+                    <h5>${item.title}</h5>
+                </div>
+                <p class="audit-description">${item.description}</p>
+                ${item.details ? `<details><summary>Show details</summary><pre>${item.details}</pre></details>` : ''}
+                <div class="audit-recommendation">
+                    <strong>Recommendation:</strong> ${item.recommendation}
+                </div>
+                ${item.link ? `<a href="${item.link}" target="_blank" class="audit-link">View in HubSpot →</a>` : ''}
+            `;
+
+            container.appendChild(itemDiv);
+        });
+
+        if (items.length === 0) {
+            container.innerHTML = '<p class="no-results">No items in this category.</p>';
+        }
+    }
+
+    filterAuditResults() {
+        const categoryFilter = document.getElementById('auditCategoryFilter').value;
+        const severityFilter = document.getElementById('auditSeverityFilter').value;
+
+        // Show/hide sections based on category filter
+        document.querySelectorAll('.audit-section').forEach(section => {
+            const sectionCategory = section.dataset.category;
+            if (categoryFilter === 'all' || categoryFilter === sectionCategory) {
+                section.style.display = 'block';
+            } else {
+                section.style.display = 'none';
+            }
+        });
+
+        // Show/hide items based on severity filter
+        document.querySelectorAll('.audit-item').forEach(item => {
+            const itemSeverity = item.dataset.severity;
+            if (severityFilter === 'all' || severityFilter === itemSeverity) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    }
+
+    exportAuditReport() {
+        if (!this.auditResults) {
+            this.showNotification('No audit results to export', 'error');
+            return;
+        }
+
+        const allResults = [
+            ...this.auditResults.dataQuality,
+            ...this.auditResults.security,
+            ...this.auditResults.performance,
+            ...this.auditResults.configuration,
+            ...this.auditResults.usage
+        ];
+
+        let csv = 'Category,Severity,Title,Description,Recommendation\n';
+
+        allResults.forEach(item => {
+            const category = item.category.replace('-', ' ').toUpperCase();
+            csv += `"${category}","${item.severity}","${item.title}","${item.description}","${item.recommendation}"\n`;
+        });
+
+        // Download CSV
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hubspot-audit-${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+
+        this.showNotification('Audit report exported to CSV', 'success');
+    }
+
+    setupDebugLogging() {
+        // Toggle debug panel visibility
+        const debugPanel = document.getElementById('debugPanel');
+        if (debugPanel) {
+            debugPanel.style.display = 'block';
+        }
+    }
+
+    toggleDebugPanel() {
+        const debugLog = document.getElementById('debugLog');
+        if (debugLog.style.display === 'none') {
+            debugLog.style.display = 'block';
+        } else {
+            debugLog.style.display = 'none';
+        }
     }
 }
 
