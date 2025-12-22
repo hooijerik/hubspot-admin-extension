@@ -24,6 +24,7 @@
             <button class="tab-btn" data-tab="properties">Properties</button>
             <button class="tab-btn" data-tab="quick">Quick Actions</button>
             <button class="tab-btn" data-tab="insights">Insights</button>
+            <button class="tab-btn" data-tab="audit">Audit</button>
             <button class="tab-btn" data-tab="reports">Reports</button>
             <button class="tab-btn" data-tab="settings">Settings</button>
         </div>
@@ -255,6 +256,121 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Audit Tab -->
+        <div class="tab-content" id="audit-tab">
+            <div class="audit-container">
+                <div class="audit-header">
+                    <h3>Portal Audit</h3>
+                    <p class="help-text">Comprehensive analysis of your HubSpot portal health, data quality, security, and performance.</p>
+                    <div class="audit-controls">
+                        <button class="btn btn-primary" id="runAudit">🔍 Run Full Audit</button>
+                        <button class="btn btn-secondary" id="exportAudit">📊 Export Report</button>
+                    </div>
+                </div>
+
+                <!-- Audit Progress -->
+                <div class="audit-progress" id="auditProgress" style="display: none;">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <p class="progress-text" id="progressText">Starting audit...</p>
+                </div>
+
+                <!-- Audit Summary -->
+                <div class="audit-summary" id="auditSummary" style="display: none;">
+                    <h4>Audit Summary</h4>
+                    <div class="summary-cards">
+                        <div class="audit-card critical">
+                            <div class="card-header">
+                                <span class="card-icon">🚨</span>
+                                <span class="card-title">Critical</span>
+                            </div>
+                            <div class="card-value" id="criticalCount">0</div>
+                            <div class="card-subtitle">Issues requiring immediate attention</div>
+                        </div>
+                        <div class="audit-card warning">
+                            <div class="card-header">
+                                <span class="card-icon">⚠️</span>
+                                <span class="card-title">Warnings</span>
+                            </div>
+                            <div class="card-value" id="warningCount">0</div>
+                            <div class="card-subtitle">Issues to address soon</div>
+                        </div>
+                        <div class="audit-card info">
+                            <div class="card-header">
+                                <span class="card-icon">ℹ️</span>
+                                <span class="card-title">Recommendations</span>
+                            </div>
+                            <div class="card-value" id="infoCount">0</div>
+                            <div class="card-subtitle">Optimization opportunities</div>
+                        </div>
+                        <div class="audit-card success">
+                            <div class="card-header">
+                                <span class="card-icon">✅</span>
+                                <span class="card-title">Passed</span>
+                            </div>
+                            <div class="card-value" id="passedCount">0</div>
+                            <div class="card-subtitle">Items in good health</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audit Filters -->
+                <div class="audit-filters" id="auditFilters" style="display: none;">
+                    <select id="auditCategoryFilter">
+                        <option value="all">All Categories</option>
+                        <option value="data-quality">Data Quality</option>
+                        <option value="security">Security & Compliance</option>
+                        <option value="performance">Performance & Health</option>
+                        <option value="configuration">Configuration Review</option>
+                        <option value="usage">Usage Analytics</option>
+                    </select>
+                    <select id="auditSeverityFilter">
+                        <option value="all">All Severities</option>
+                        <option value="critical">Critical</option>
+                        <option value="warning">Warning</option>
+                        <option value="info">Info</option>
+                        <option value="passed">Passed</option>
+                    </select>
+                </div>
+
+                <!-- Audit Results -->
+                <div class="audit-results" id="auditResults" style="display: none;">
+
+                    <!-- Data Quality Section -->
+                    <div class="audit-section" data-category="data-quality">
+                        <h4 class="section-title">📊 Data Quality</h4>
+                        <div class="audit-items" id="dataQualityItems"></div>
+                    </div>
+
+                    <!-- Security & Compliance Section -->
+                    <div class="audit-section" data-category="security">
+                        <h4 class="section-title">🔒 Security & Compliance</h4>
+                        <div class="audit-items" id="securityItems"></div>
+                    </div>
+
+                    <!-- Performance & Health Section -->
+                    <div class="audit-section" data-category="performance">
+                        <h4 class="section-title">⚡ Performance & Health</h4>
+                        <div class="audit-items" id="performanceItems"></div>
+                    </div>
+
+                    <!-- Configuration Review Section -->
+                    <div class="audit-section" data-category="configuration">
+                        <h4 class="section-title">⚙️ Configuration Review</h4>
+                        <div class="audit-items" id="configurationItems"></div>
+                    </div>
+
+                    <!-- Usage Analytics Section -->
+                    <div class="audit-section" data-category="usage">
+                        <h4 class="section-title">📈 Usage Analytics</h4>
+                        <div class="audit-items" id="usageItems"></div>
+                    </div>
+
                 </div>
             </div>
         </div>
