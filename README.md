@@ -1,204 +1,66 @@
-# HubSpot Admin Assistant Chrome Extension
+# HubSpot Portal Audit
 
-A powerful Chrome extension that provides quick access to HubSpot admin actions through a convenient sidebar interface. Perfect for HubSpot administrators who need to perform frequent tasks like SQL queries, property creation, and bulk operations.
+A Chrome side-panel extension by [GTM AI](https://gtmai.nl/) that audits a HubSpot portal and exports the findings as CSV. It is read-only: it never creates, changes or deletes anything in HubSpot.
 
-## 🚀 Features
+## What it checks
 
-### 🔍 SQL Query Interface
-- Execute custom queries against your HubSpot data
-- View results in a clean, formatted table
-- Export query results for further analysis
+Every finding comes from an API measurement. A check that cannot run (missing scope, API error) is reported as **Not checked**, never as a pass.
 
-### 🏷️ Property Management
-- Create custom properties with ease
-- Support for all property types (dropdown, text, number, date, etc.)
-- Quick property creation for your "ice cream flavor" dropdown needs
-- Bulk property operations
+| Category | Check | How it is measured |
+|---|---|---|
+| Data quality | Contacts missing email, name, lifecycle stage or owner | Exact counts for the whole portal (CRM Search `total`) |
+| | Duplicate contact emails, contacts sharing a full name, malformed emails | Reads every contact, up to the scan limit |
+| | Companies missing domain, name or owner | Exact counts |
+| | Duplicate company domains | Reads every company, up to the scan limit |
+| | Open deals past their close date; open deals missing amount, close date or owner | Exact counts |
+| Configuration | Deal pipelines with more than 10 stages; empty pipelines and stages | Pipelines API plus one count per stage |
+| | Custom properties without a description or sharing a label (contacts, companies, deals) | Properties API |
+| | Custom properties that are empty or filled on under 1% of records | One count per custom property, oldest 100 per object |
+| Automation | Inactive workflows untouched for 180+ days; duplicate and placeholder workflow names | `/automation/v4/flows` |
+| Users & security | Records still owned by deactivated users | Archived owners plus exact counts |
+| | Number of super admins | `/settings/v3/users` |
+| | Daily API usage against the limit | `/account-info/v3/api-usage/daily/private-apps` |
 
-### ⚡ Quick Actions
-- **Export Recent Contacts**: Get the latest 50 contacts in CSV format
-- **Bulk Update Properties**: Update multiple records at once
-- **Workflow Statistics**: View automation workflow stats
-- **Data Cleanup Report**: Identify duplicates and missing data
+Each finding states its coverage. When the scan limit is reached, the finding says how many records were read and that the count is a lower bound. Severity thresholds are in `THRESHOLDS` in `lib/checks.js`.
 
-### 🎯 Smart Page Detection
-- Automatically detects what type of HubSpot page you're on
-- Context-aware actions based on current page
-- Extracts relevant data from the current view
+## Install
 
-## 📦 Installation
+1. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select this folder. Chrome 116 or newer.
+2. In HubSpot, create a private app (Settings → Integrations → Private Apps) with these read scopes:
+   - `crm.objects.contacts.read`, `crm.objects.companies.read`, `crm.objects.deals.read`
+   - `crm.objects.owners.read`
+   - `crm.schemas.contacts.read`, `crm.schemas.companies.read`, `crm.schemas.deals.read`
+   - `automation`
+   - `settings.users.read`
+3. Click the extension icon to open the side panel, paste the access token under **Settings** and click **Save and test**.
+4. Open **Audit** and click **Run audit**.
 
-### Method 1: Load as Unpacked Extension (Development)
+If a scope is missing, HubSpot's error names the scope it wants and the extension shows that text in the "Not checked" finding.
 
-1. **Download the Extension**
-   ```bash
-   git clone <repository-url>
-   cd hubspot-admin-assistant
-   ```
+## Token handling
 
-2. **Open Chrome Extensions**
-   - Open Chrome and go to `chrome://extensions/`
-   - Enable "Developer mode" in the top right
+- The token is stored in `chrome.storage.local`, so it stays in this browser profile and is not synced to your Google account. A token saved by version 1 in synced storage is moved and the synced copy deleted on first start.
+- The only host the extension can reach is `api.hubapi.com`. It has no content script and no access to HubSpot pages.
+- Audit results are kept in memory only and disappear when the panel closes.
 
-3. **Load the Extension**
-   - Click "Load unpacked"
-   - Select the extension folder containing `manifest.json`
+## Rate limits and large portals
 
-4. **Access the Extension**
-   - Click the extension icon in your toolbar
-   - Or right-click on any HubSpot page and select "HubSpot Admin Assistant"
+Requests are spaced to stay under HubSpot's private-app and Search API limits, and a 429 or 502/503/504 is retried with the `Retry-After` delay or exponential backoff. Under **Settings** you can set the duplicate scan limit (10,000, 50,000 or 250,000 records per object) and switch off property usage measurement, which is the slowest step.
 
-### Method 2: Install from Chrome Web Store (Coming Soon)
-- Search for "HubSpot Admin Assistant" in the Chrome Web Store
-- Click "Add to Chrome"
+## Development
 
-## ⚙️ Setup
-
-### 1. Get Your HubSpot API Key
-1. Log into your HubSpot account
-2. Go to **Settings** → **Account Setup** → **Integrations** → **API Keys**
-3. Create a new API key or copy an existing one
-
-### 2. Find Your Portal ID
-1. In HubSpot, go to **Settings** → **Account Setup** → **Account Defaults**
-2. Your Portal ID is displayed at the top of the page
-
-### 3. Configure the Extension
-1. Open the extension sidebar
-2. Go to the **Settings** section at the bottom
-3. Enter your API Key and Portal ID
-4. Click "Save" for each field
-5. The connection status should turn green
-
-## 🎯 Usage
-
-### SQL Queries
-1. Open the extension sidebar
-2. Go to the **SQL Query** tab
-3. Enter your query (e.g., `SELECT * FROM contacts LIMIT 10`)
-4. Click "Execute Query"
-5. View results in the formatted table below
-
-### Creating Properties
-1. Go to the **Properties** tab
-2. Fill in the property details:
-   - **Property Name**: Internal name (e.g., `ice_cream_flavor`)
-   - **Display Label**: User-friendly name (e.g., `Ice Cream Flavor`)
-   - **Property Type**: Choose from dropdown, text, number, etc.
-   - **Object Type**: Select contacts, companies, deals, or tickets
-3. For dropdown properties, add options (one per line)
-4. Click "Create Property"
-
-### Quick Actions
-1. Go to the **Quick Actions** tab
-2. Click any action button:
-   - **Export Recent Contacts**: Downloads latest contacts
-   - **Workflow Statistics**: Shows automation stats
-   - **Data Cleanup Report**: Identifies data issues
-
-## 🔧 Advanced Features
-
-### Page-Specific Actions
-The extension automatically detects what type of HubSpot page you're on and provides relevant actions:
-
-- **Contact Pages**: Extract contact info, update properties
-- **Company Pages**: Company-specific operations
-- **Settings Pages**: Quick access to property management
-- **List Pages**: Bulk operations on visible records
-
-### Keyboard Shortcuts
-- `Ctrl+Shift+H` (Windows) / `Cmd+Shift+H` (Mac): Open sidebar
-- Right-click context menu on HubSpot pages
-
-### Data Export
-- All query results can be copied to clipboard
-- Contact exports are in CSV format
-- Reports can be saved as text files
-
-## 🛠️ Development
-
-### Project Structure
 ```
-hubspot-admin-assistant/
-├── manifest.json          # Extension configuration
-├── sidebar.html           # Main sidebar interface
-├── sidebar.js             # Sidebar functionality
-├── background.js          # Background service worker
-├── content.js             # Content script for page interaction
-├── styles.css             # Styling for the interface
-├── icons/                 # Extension icons
-└── README.md              # This file
+npm test          # unit tests, no dependencies (Node 20+)
+npm run test:e2e  # loads the extension in Chromium; needs Playwright installed
 ```
 
-### Local Development
-1. Make changes to the code
-2. Go to `chrome://extensions/`
-3. Click the refresh icon on your extension
-4. Test your changes
+| Path | Purpose |
+|---|---|
+| `lib/hubspot-client.js` | Auth, throttling, retries, cursor pagination |
+| `lib/checks.js` | Pure rules: data in, findings out |
+| `lib/audit.js` | Fetches the data and runs the checks |
+| `lib/report.js` | CSV export |
+| `sidebar.html`, `sidebar.js`, `styles.css` | Side panel UI |
+| `tests/fake-hubspot.js` | In-memory HubSpot API with a fixture whose correct audit numbers are known |
 
-### Debugging
-- Open Chrome DevTools for the sidebar: Right-click in sidebar → Inspect
-- View background script logs: Go to `chrome://extensions/` → Click "service worker" link
-- Content script logs appear in the page's DevTools console
-
-## 🔒 Security & Privacy
-
-- **API Keys**: Stored securely in Chrome's sync storage
-- **Data**: All data stays on your local machine
-- **Permissions**: Only accesses HubSpot domains and API
-- **No Tracking**: Extension doesn't collect or send any data
-
-## 🐛 Troubleshooting
-
-### Connection Issues
-- **"Missing API Key or Portal ID"**: Make sure you've entered both in Settings
-- **"Connection failed"**: Verify your API key is valid and has proper permissions
-- **"API Error 401"**: Check that your API key is correct and not expired
-
-### Extension Not Working
-- **Sidebar not opening**: Try refreshing the extension in `chrome://extensions/`
-- **No response from HubSpot**: Check if you're on a HubSpot page
-- **Permission errors**: Ensure the extension has access to HubSpot domains
-
-### Common Issues
-- **CORS errors**: The extension handles these automatically via the background script
-- **Rate limiting**: HubSpot API has rate limits; the extension includes retry logic
-- **Large datasets**: For very large queries, consider using HubSpot's export tools
-
-## 📝 API Reference
-
-The extension uses the following HubSpot APIs:
-- **Contacts API**: `/crm/v3/objects/contacts`
-- **Properties API**: `/crm/v3/properties/{objectType}`
-- **Workflows API**: `/automation/v4/workflows`
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 🆘 Support
-
-- **Issues**: Report bugs on GitHub
-- **Feature Requests**: Open an issue with the "enhancement" label
-- **Questions**: Check the troubleshooting section above
-
-## 🔄 Updates
-
-The extension will automatically check for updates. To manually update:
-1. Go to `chrome://extensions/`
-2. Click the refresh icon on the extension
-3. Or reinstall from the Chrome Web Store
-
----
-
-**Happy HubSpot Administering! 🎉**
-
-*Built with ❤️ for HubSpot administrators who want to work smarter, not harder.*
+The tests run the whole audit against the fake portal and compare each finding with numbers derived by hand from the fixture.

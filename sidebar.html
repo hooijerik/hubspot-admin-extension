@@ -3,437 +3,113 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HubSpot Admin Assistant</title>
+    <title>HubSpot Portal Audit</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <div class="container">
         <header class="header">
-            <h1>HubSpot Admin</h1>
-            <div style="font-size: 12px; color: #666; margin-top: 4px;">
-                Powered by <a href="https://solutech.ai" target="_blank" style="color: #666 !important; text-decoration: none;">Solutech AI</a>
+            <div class="header-title">
+                <img class="logo" src="icons/gtm-ai-logo.svg" alt="GTM AI" width="36" height="36">
+                <div>
+                    <h1>HubSpot Portal Audit</h1>
+                    <p class="brand">by <a href="https://gtmai.nl/" target="_blank" rel="noopener noreferrer">GTM AI</a></p>
+                </div>
             </div>
-            <div class="status-indicator" id="connectionStatus">
-                <span class="status-dot"></span>
-                <span class="status-text">Connecting...</span>
+            <div class="status-indicator">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Checking connection…</span>
             </div>
         </header>
 
-        <div class="tabs">
-            <button class="tab-btn active" data-tab="workflows">Workflows</button>
-            <button class="tab-btn" data-tab="properties">Properties</button>
-            <button class="tab-btn" data-tab="quick">Quick Actions</button>
-            <button class="tab-btn" data-tab="insights">Insights</button>
-            <button class="tab-btn" data-tab="audit">Audit</button>
-            <button class="tab-btn" data-tab="reports">Reports</button>
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="audit">Audit</button>
             <button class="tab-btn" data-tab="settings">Settings</button>
-        </div>
+        </nav>
 
-        <!-- Workflows Tab -->
-        <div class="tab-content active" id="workflows-tab">
-            <div class="automation-agent-container">
-                <h3>Workflow Agent</h3>
-                <div class="automation-chat-messages" id="automationChatMessages">
-                    <div class="message bot">
-                        <div class="message-content">
-                            🤖 Describe the automation you want to create. I will summarize the trigger, branches, and actions, and ask for your approval before publishing the workflow.
-                        </div>
-                    </div>
+        <main class="tab-content active" id="audit-tab">
+            <p class="help-text">Measures data quality, configuration, automation and access in the connected portal. Read-only: the audit never changes HubSpot data.</p>
+            <div class="controls">
+                <button class="btn btn-primary" id="runAudit">Run audit</button>
+                <button class="btn btn-secondary" id="exportAudit" disabled>Export CSV</button>
+            </div>
+
+            <div class="progress" id="auditProgress" hidden>
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                <p class="progress-text" id="progressText"></p>
+            </div>
+
+            <p class="message error" id="auditError" hidden></p>
+
+            <section id="auditOutput" hidden>
+                <p class="help-text" id="auditMeta"></p>
+                <div class="summary-cards">
+                    <div class="card critical"><div class="card-value" id="criticalCount">0</div><div class="card-label">Critical</div></div>
+                    <div class="card warning"><div class="card-value" id="warningCount">0</div><div class="card-label">Warnings</div></div>
+                    <div class="card info"><div class="card-value" id="infoCount">0</div><div class="card-label">Info</div></div>
+                    <div class="card passed"><div class="card-value" id="passedCount">0</div><div class="card-label">Passed</div></div>
+                    <div class="card skipped"><div class="card-value" id="skippedCount">0</div><div class="card-label">Not checked</div></div>
                 </div>
-                <div class="chat-input-container">
-                    <textarea id="automationChatInput" placeholder="Describe your automation..." rows="2"></textarea>
-                    <button class="btn btn-primary" id="sendAutomationMessage">Send</button>
-                </div>
-            </div>
-            <div class="results-container">
-                <h3>Workflow Status</h3>
-                <div id="workflowStatus" class="results"></div>
-            </div>
-        </div>
-
-        <!-- Properties Tab -->
-        <div class="tab-content" id="properties-tab">
-            <div class="form-group">
-                <label for="propertyName">Property Name:</label>
-                <input type="text" id="propertyName" placeholder="ice_cream_flavor">
-            </div>
-            <div class="form-group">
-                <label for="propertyLabel">Display Label:</label>
-                <input type="text" id="propertyLabel" placeholder="Ice Cream Flavor">
-            </div>
-            <div class="form-group">
-                <label for="propertyType">Property Type:</label>
-                <select id="propertyType">
-                    <option value="enumeration">Dropdown</option>
-                    <option value="string">Single-line text</option>
-                    <option value="text">Multi-line text</option>
-                    <option value="number">Number</option>
-                    <option value="date">Date</option>
-                    <option value="boolean">Checkbox</option>
-                </select>
-            </div>
-            <div class="form-group" id="enumOptionsGroup" style="display: none;">
-                <label for="enumOptions">Dropdown Options (one per line):</label>
-                <textarea id="enumOptions" placeholder="Vanilla&#10;Chocolate&#10;Strawberry&#10;Mint Chocolate Chip" rows="4"></textarea>
-            </div>
-            <div class="form-group">
-                <label for="objectType">Object Type:</label>
-                <select id="objectType">
-                    <option value="contacts">Contacts</option>
-                    <option value="companies">Companies</option>
-                    <option value="deals">Deals</option>
-                    <option value="tickets">Tickets</option>
-                </select>
-            </div>
-                            <div class="form-group">
-                    <label for="propertyGroup">Property Group:</label>
-                    <select id="propertyGroup">
-                        <option value="contactinformation" selected>About this Contact (Contact Information)</option>
-                        <option value="hs_contact_information">Contact Information</option>
-                        <option value="hs_personal_information">Personal Information</option>
-                        <option value="hs_custom_properties">Custom Properties</option>
-                        <option value="hs_lead_status">Lead Status</option>
-                        <option value="hs_analytics">Analytics</option>
-                        <option value="hs_behavioral_information">Behavioral Information</option>
-                        <option value="hs_company_information">Company Information</option>
-                        <option value="hs_deal_information">Deal Information</option>
-                        <option value="hs_lead_information">Lead Information</option>
-                        <option value="hs_marketable_contact_information">Marketable Contact Information</option>
-                        <option value="hs_sales_email_information">Sales Email Information</option>
-                        <option value="hs_social_media_information">Social Media Information</option>
-                        <option value="hs_technical_information">Technical Information</option>
-                    </select>
-                    <small class="help-text">"About this Contact" properties appear in the main contact view. "Custom Properties" appear in a separate section.</small>
-                </div>
-            <button class="btn btn-primary" id="createProperty">Create Property</button>
-            <div class="results-container">
-                <h3>Property Status</h3>
-                <div id="propertyResults" class="results"></div>
-            </div>
-            
-            <!-- Debug Panel -->
-            <div class="debug-panel" id="debugPanel" style="display: none;">
-                <h3>Debug Information</h3>
-                <button class="btn btn-secondary" id="toggleDebug">Show/Hide Debug</button>
-                <div id="debugLog" class="debug-log"></div>
-            </div>
-        </div>
-
-        <!-- Quick Actions Tab -->
-        <div class="tab-content" id="quick-tab">
-            <div class="quick-actions">
-                <button class="quick-btn" data-action="export-contacts">
-                    <span class="icon">📊</span>
-                    Export Recent Contacts
-                </button>
-                <button class="quick-btn" data-action="bulk-update">
-                    <span class="icon">✏️</span>
-                    Bulk Update Properties
-                </button>
-                <button class="quick-btn" data-action="workflow-stats">
-                    <span class="icon">⚡</span>
-                    Workflow Statistics
-                </button>
-                <button class="quick-btn" data-action="clean-data">
-                    <span class="icon">🧹</span>
-                    Data Cleanup Report
-                </button>
-            </div>
-            <div class="results-container">
-                <h3>Action Results</h3>
-                <div id="quickResults" class="results"></div>
-            </div>
-        </div>
-
-        <!-- Insights Tab -->
-        <div class="tab-content" id="insights-tab">
-            <div class="insights-container">
-                <div class="insights-header">
-                    <h3>CRM Hygiene Insights</h3>
-                    <div class="insights-filters">
-                        <select id="severityFilter">
-                            <option value="all">All Severities</option>
-                            <option value="high">High Risk</option>
-                            <option value="medium">Medium Risk</option>
-                            <option value="low">Low Risk</option>
-                        </select>
-                        <select id="objectFilter">
-                            <option value="all">All Objects</option>
-                            <option value="workflows">Workflows</option>
-                            <option value="properties">Properties</option>
-                            <option value="users">Users</option>
-                        </select>
-                        <button class="btn btn-secondary" id="refreshInsights">🔄 Refresh</button>
-                        <button class="btn btn-secondary" id="exportInsights">📊 Export CSV</button>
-                    </div>
-                </div>
-                
-                <div class="insights-summary">
-                    <div class="insight-card" id="workflowsCard">
-                        <h4>⚠️ Workflows</h4>
-                        <div class="insight-count" id="workflowsCount">-</div>
-                        <button class="btn btn-sm" id="viewWorkflows">View All</button>
-                    </div>
-                    <div class="insight-card" id="propertiesCard">
-                        <h4>📊 Properties</h4>
-                        <div class="insight-count" id="propertiesCount">-</div>
-                        <button class="btn btn-sm" id="viewProperties">View All</button>
-                    </div>
-                    <div class="insight-card" id="usersCard">
-                        <h4>👥 Users</h4>
-                        <div class="insight-count" id="usersCount">-</div>
-                        <button class="btn btn-sm" id="viewUsers">View All</button>
-                    </div>
-                </div>
-
-                <div class="insights-details" id="insightsDetails">
-                    <div class="insights-loading" id="insightsLoading" style="display: none;">
-                        <div class="loading-spinner"></div>
-                        <p>Analyzing your CRM data...</p>
-                    </div>
-                    
-                    <div class="insights-tables" id="insightsTables" style="display: none;">
-                        <!-- Workflows Table -->
-                        <div class="insight-section" id="workflowsSection">
-                            <h4>Workflow Issues</h4>
-                            <div class="table-container">
-                                <table id="workflowsTable" class="insights-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Workflow Name</th>
-                                            <th>Folder</th>
-                                            <th>Status</th>
-                                            <th>Last Edited</th>
-                                            <th>Risk Level</th>
-                                            <th>What's Missing</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Properties Table -->
-                        <div class="insight-section" id="propertiesSection">
-                            <h4>Unused Properties</h4>
-                            <div class="table-container">
-                                <table id="propertiesTable" class="insights-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Object</th>
-                                            <th>Property Name</th>
-                                            <th>Group</th>
-                                            <th>Type</th>
-                                            <th>Unused Since</th>
-                                            <th>Why It Matters</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Users Table -->
-                        <div class="insight-section" id="usersSection">
-                            <h4>Inactive Users</h4>
-                            <div class="table-container">
-                                <table id="usersTable" class="insights-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Name</th>
-                                            <th>Email</th>
-                                            <th>Role</th>
-                                            <th>Last Login</th>
-                                            <th>Open Records</th>
-                                            <th>Suggested Action</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Audit Tab -->
-        <div class="tab-content" id="audit-tab">
-            <div class="audit-container">
-                <div class="audit-header">
-                    <h3>Portal Audit</h3>
-                    <p class="help-text">Comprehensive analysis of your HubSpot portal health, data quality, security, and performance.</p>
-                    <div class="audit-controls">
-                        <button class="btn btn-primary" id="runAudit">🔍 Run Full Audit</button>
-                        <button class="btn btn-secondary" id="exportAudit">📊 Export Report</button>
-                    </div>
-                </div>
-
-                <!-- Audit Progress -->
-                <div class="audit-progress" id="auditProgress" style="display: none;">
-                    <div class="progress-bar">
-                        <div class="progress-fill" id="progressFill"></div>
-                    </div>
-                    <p class="progress-text" id="progressText">Starting audit...</p>
-                </div>
-
-                <!-- Audit Summary -->
-                <div class="audit-summary" id="auditSummary" style="display: none;">
-                    <h4>Audit Summary</h4>
-                    <div class="summary-cards">
-                        <div class="audit-card critical">
-                            <div class="card-header">
-                                <span class="card-icon">🚨</span>
-                                <span class="card-title">Critical</span>
-                            </div>
-                            <div class="card-value" id="criticalCount">0</div>
-                            <div class="card-subtitle">Issues requiring immediate attention</div>
-                        </div>
-                        <div class="audit-card warning">
-                            <div class="card-header">
-                                <span class="card-icon">⚠️</span>
-                                <span class="card-title">Warnings</span>
-                            </div>
-                            <div class="card-value" id="warningCount">0</div>
-                            <div class="card-subtitle">Issues to address soon</div>
-                        </div>
-                        <div class="audit-card info">
-                            <div class="card-header">
-                                <span class="card-icon">ℹ️</span>
-                                <span class="card-title">Recommendations</span>
-                            </div>
-                            <div class="card-value" id="infoCount">0</div>
-                            <div class="card-subtitle">Optimization opportunities</div>
-                        </div>
-                        <div class="audit-card success">
-                            <div class="card-header">
-                                <span class="card-icon">✅</span>
-                                <span class="card-title">Passed</span>
-                            </div>
-                            <div class="card-value" id="passedCount">0</div>
-                            <div class="card-subtitle">Items in good health</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Audit Filters -->
-                <div class="audit-filters" id="auditFilters" style="display: none;">
-                    <select id="auditCategoryFilter">
-                        <option value="all">All Categories</option>
-                        <option value="data-quality">Data Quality</option>
-                        <option value="security">Security & Compliance</option>
-                        <option value="performance">Performance & Health</option>
-                        <option value="configuration">Configuration Review</option>
-                        <option value="usage">Usage Analytics</option>
-                    </select>
-                    <select id="auditSeverityFilter">
-                        <option value="all">All Severities</option>
+                <div class="filters">
+                    <select id="categoryFilter" aria-label="Filter by category"></select>
+                    <select id="severityFilter" aria-label="Filter by severity">
+                        <option value="all">All severities</option>
                         <option value="critical">Critical</option>
                         <option value="warning">Warning</option>
                         <option value="info">Info</option>
                         <option value="passed">Passed</option>
+                        <option value="skipped">Not checked</option>
                     </select>
                 </div>
+                <div id="auditResults"></div>
+            </section>
+        </main>
 
-                <!-- Audit Results -->
-                <div class="audit-results" id="auditResults" style="display: none;">
-
-                    <!-- Data Quality Section -->
-                    <div class="audit-section" data-category="data-quality">
-                        <h4 class="section-title">📊 Data Quality</h4>
-                        <div class="audit-items" id="dataQualityItems"></div>
-                    </div>
-
-                    <!-- Security & Compliance Section -->
-                    <div class="audit-section" data-category="security">
-                        <h4 class="section-title">🔒 Security & Compliance</h4>
-                        <div class="audit-items" id="securityItems"></div>
-                    </div>
-
-                    <!-- Performance & Health Section -->
-                    <div class="audit-section" data-category="performance">
-                        <h4 class="section-title">⚡ Performance & Health</h4>
-                        <div class="audit-items" id="performanceItems"></div>
-                    </div>
-
-                    <!-- Configuration Review Section -->
-                    <div class="audit-section" data-category="configuration">
-                        <h4 class="section-title">⚙️ Configuration Review</h4>
-                        <div class="audit-items" id="configurationItems"></div>
-                    </div>
-
-                    <!-- Usage Analytics Section -->
-                    <div class="audit-section" data-category="usage">
-                        <h4 class="section-title">📈 Usage Analytics</h4>
-                        <div class="audit-items" id="usageItems"></div>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-        <!-- Reports Tab (was SQL Query) -->
-        <div class="tab-content" id="reports-tab">
+        <main class="tab-content" id="settings-tab">
+            <h2>Connection</h2>
             <div class="form-group">
-                <label for="sqlQuery">Report Query:</label>
-                <textarea id="sqlQuery" placeholder="SELECT * FROM contacts LIMIT 10" rows="6"></textarea>
+                <label for="token">Private app access token</label>
+                <input type="password" id="token" placeholder="pat-…" autocomplete="off" spellcheck="false">
+                <small class="help-text">Create a private app in HubSpot under Settings → Integrations → Private Apps. The token is stored only in this browser profile and is sent only to api.hubapi.com.</small>
             </div>
-            <button class="btn btn-primary" id="executeSql">Run Report</button>
-            <div class="results-container">
-                <h3>Results</h3>
-                <div id="sqlResults" class="results"></div>
+            <div class="controls">
+                <button class="btn btn-primary" id="saveSettings">Save and test</button>
+                <button class="btn btn-secondary" id="clearToken">Remove token</button>
             </div>
-        </div>
+            <p class="message" id="settingsMessage" hidden></p>
 
-        <!-- Settings Tab -->
-        <div class="tab-content" id="settings-tab">
-            <div class="settings-container">
-                <h3>HubSpot Configuration</h3>
-                
-                <div class="form-group">
-                    <label for="apiKey">HubSpot API Key:</label>
-                    <input type="password" id="apiKey" placeholder="Enter your HubSpot API key">
-                    <small class="help-text">Get this from Settings → Account Setup → Integrations → API Keys</small>
-                </div>
-                
-                <div class="form-group">
-                    <label for="portalId">Portal ID:</label>
-                    <input type="text" id="portalId" placeholder="Enter your HubSpot Portal ID">
-                    <small class="help-text">Find this in Settings → Account Setup → Account Defaults</small>
-                </div>
-                
-                <div class="form-group">
-                    <label for="userRole">Your Role:</label>
-                    <select id="userRole">
-                        <option value="">Select your role</option>
-                        <option value="CMO">CMO</option>
-                        <option value="CRO">CRO</option>
-                        <option value="VAP">VAP</option>
-                        <option value="Marketing VP">Marketing VP</option>
-                        <option value="Sales">Sales</option>
-                        <option value="Admin">Admin</option>
-                        <option value="CEO">CEO</option>
-                    </select>
-                    <small class="help-text">This helps customize your experience</small>
-                </div>
-                
-                <button class="btn btn-primary" id="saveSettings">Save All Settings</button>
-                
-                <div class="connection-status">
-                    <h4>Connection Status</h4>
-                    <div class="status-indicator" id="connectionStatus">
-                        <span class="status-dot"></span>
-                        <span class="status-text">Not configured</span>
-                    </div>
-                </div>
+            <h2>Audit depth</h2>
+            <div class="form-group">
+                <label for="maxScanRecords">Duplicate scan limit per object</label>
+                <select id="maxScanRecords">
+                    <option value="10000">10,000 records</option>
+                    <option value="50000">50,000 records</option>
+                    <option value="250000">250,000 records</option>
+                </select>
+                <small class="help-text">Duplicate and email checks read every record up to this limit. Completeness counts are always exact for the whole portal.</small>
             </div>
-        </div>
+            <div class="form-group">
+                <label class="checkbox">
+                    <input type="checkbox" id="propertyUsage">
+                    Measure custom property usage
+                </label>
+                <small class="help-text">One API call per custom property (up to 100 per object), so the audit takes longer.</small>
+            </div>
+
+            <h2>Required scopes</h2>
+            <p class="help-text">Give the private app these read scopes. A check whose scope is missing is reported as “Not checked”.</p>
+            <ul class="scopes">
+                <li><code>crm.objects.contacts.read</code></li>
+                <li><code>crm.objects.companies.read</code></li>
+                <li><code>crm.objects.deals.read</code></li>
+                <li><code>crm.objects.owners.read</code></li>
+                <li><code>crm.schemas.contacts.read</code>, <code>crm.schemas.companies.read</code>, <code>crm.schemas.deals.read</code></li>
+                <li><code>automation</code> (workflows)</li>
+                <li><code>settings.users.read</code></li>
+            </ul>
+        </main>
     </div>
 
-    <script src="sidebar.js"></script>
+    <script type="module" src="sidebar.js"></script>
 </body>
 </html>
-
