@@ -1,6 +1,6 @@
 # HubSpot Portal Audit
 
-A Chrome side-panel extension by GTM AI that audits a HubSpot portal and exports the findings as CSV. It is read-only: it never creates, changes or deletes anything in HubSpot.
+A Chrome side-panel extension by [GTM AI](https://gtmai.nl/) that audits a HubSpot portal and exports the findings as CSV. It is read-only: it never creates, changes or deletes anything in HubSpot.
 
 ## What it checks
 

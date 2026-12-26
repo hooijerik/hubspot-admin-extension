@@ -35,10 +35,24 @@ body {
     font-weight: 600;
 }
 
+.header-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.logo {
+    flex: none;
+}
+
 .brand {
     font-size: 0.8rem;
     opacity: 0.75;
-    margin-bottom: 10px;
+}
+
+.brand a {
+    color: inherit;
 }
 
 .status-indicator {
